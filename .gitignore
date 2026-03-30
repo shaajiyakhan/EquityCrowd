@@ -1,0 +1,18 @@
+# Node / frontend
+node_modules/
+dist/
+build/
+.env
+
+# .NET / backend
+bin/
+obj/
+
+# IDE / OS
+.vs/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log

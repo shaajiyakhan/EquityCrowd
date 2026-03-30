@@ -1,0 +1,93 @@
+﻿<!DOCTYPE html>
+<html>
+<head>
+    <title>Razorpay Test</title>
+</head>
+<body>
+    <h2>Razorpay Test Payment</h2>
+    <button id="payBtn">Pay Now</button>
+
+    <div id="result" style="margin-top:20px; word-break:break-all;"></div>
+
+    <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+    <script>
+        const token = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJodHRwOi8vc2NoZW1hcy54bWxzb2FwLm9yZy93cy8yMDA1LzA1L2lkZW50aXR5L2NsYWltcy9uYW1laWRlbnRpZmllciI6IjIyZGJmNTIxLTJlYjItNDQ3Ni04NjAwLTE2NWY1YTUwMWIyZCIsImh0dHA6Ly9zY2hlbWFzLnhtbHNvYXAub3JnL3dzLzIwMDUvMDUvaWRlbnRpdHkvY2xhaW1zL25hbWUiOiJpbnZlc3RvcjJAZ21haWwuY29tIiwiaHR0cDovL3NjaGVtYXMueG1sc29hcC5vcmcvd3MvMjAwNS8wNS9pZGVudGl0eS9jbGFpbXMvZW1haWxhZGRyZXNzIjoiaW52ZXN0b3IyQGdtYWlsLmNvbSIsImh0dHA6Ly9zY2hlbWFzLm1pY3Jvc29mdC5jb20vd3MvMjAwOC8wNi9pZGVudGl0eS9jbGFpbXMvcm9sZSI6IklOVkVTVE9SIiwianRpIjoiMmQwMDI1OGYtNmUwYy00MjM4LWE4YjItNjQ2NGY2N2U3N2NjIiwiZXhwIjoxNzczNDAwNjU4LCJpc3MiOiJFcXVpdHlDcm93ZEZ1bmRpbmdBUEkiLCJhdWQiOiJFcXVpdHlDcm93ZEZ1bmRpbmdVc2VycyJ9.PmEUosRY_CfthTYmidGd-coMjJx6rbkUvzHkEC8dgAQeyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJodHRwOi8vc2NoZW1hcy54bWxzb2FwLm9yZy93cy8yMDA1LzA1L2lkZW50aXR5L2NsYWltcy9uYW1laWRlbnRpZmllciI6IjIyZGJmNTIxLTJlYjItNDQ3Ni04NjAwLTE2NWY1YTUwMWIyZCIsImh0dHA6Ly9zY2hlbWFzLnhtbHNvYXAub3JnL3dzLzIwMDUvMDUvaWRlbnRpdHkvY2xhaW1zL25hbWUiOiJpbnZlc3RvcjJAZ21haWwuY29tIiwiaHR0cDovL3NjaGVtYXMueG1sc29hcC5vcmcvd3MvMjAwNS8wNS9pZGVudGl0eS9jbGFpbXMvZW1haWxhZGRyZXNzIjoiaW52ZXN0b3IyQGdtYWlsLmNvbSIsImh0dHA6Ly9zY2hlbWFzLm1pY3Jvc29mdC5jb20vd3MvMjAwOC8wNi9pZGVudGl0eS9jbGFpbXMvcm9sZSI6IklOVkVTVE9SIiwianRpIjoiYmIxY2UwYTItZGEzNy00NTY3LWI3OTAtZTIwY2NkYjg5Njc3IiwiZXhwIjoxNzczNDAxOTc4LCJpc3MiOiJFcXVpdHlDcm93ZEZ1bmRpbmdBUEkiLCJhdWQiOiJFcXVpdHlDcm93ZEZ1bmRpbmdVc2VycyJ9.LEa99T4gOx9-VnP558GYzw2V4a2_w4Hf3U2nV9aVQqk";
+        
+        document.getElementById("payBtn").addEventListener("click", async function () {
+            document.getElementById("result").innerHTML = "Creating order...";
+
+            // Step 1: Create order
+            const orderRes = await fetch("https://localhost:7223/api/payment/checkout", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    "Authorization": "Bearer " + token
+                },
+                body: JSON.stringify({
+                    campaignId: "10ec4837-fc00-4c20-98c4-e222c602ce7b",
+                    amount: 10
+                })
+            });
+
+            if (!orderRes.ok) {
+                const err = await orderRes.text();
+                document.getElementById("result").innerHTML = "❌ Failed to create order: " + err;
+                return;
+            }
+
+            const orderData = await orderRes.json();
+            const orderId = orderData.razorpayOrderId;
+            document.getElementById("result").innerHTML = "✅ Order created: " + orderId + "<br>Opening payment...";
+
+            // Step 2: Open Razorpay
+            var options = {
+                key: "rzp_test_SQYw1741mZTnNt",
+                amount: 10,
+                currency: "INR",
+                order_id: orderId,
+                handler: async function (response) {
+                    document.getElementById("result").innerHTML = "⏳ Payment done. Verifying...";
+
+                    // Step 3: Auto-call webhook
+                    const webhookRes = await fetch("https://localhost:7223/api/payment/webhook", {
+                        method: "POST",
+                        headers: {
+                            "Content-Type": "application/json"
+                        },
+                        body: JSON.stringify({
+                            razorpayOrderId: orderId,
+                            razorpayPaymentId: response.razorpay_payment_id,
+                            razorpaySignature: response.razorpay_signature
+                        })
+                    });
+
+                    const webhookData = await webhookRes.json();
+
+                    if (webhookRes.ok) {
+                        document.getElementById("result").innerHTML = `
+                                <h3>✅ Payment Verified & Shares Allocated!</h3>
+                                <p><b>Order ID:</b> ${orderId}</p>
+                                <p><b>Payment ID:</b> ${response.razorpay_payment_id}</p>
+                                <p><b>Status:</b> ${webhookData.status}</p>
+                            `;
+                    } else {
+                        document.getElementById("result").innerHTML = `
+                                <h3>❌ Verification Failed</h3>
+                                <p>${JSON.stringify(webhookData)}</p>
+                            `;
+                    }
+                },
+                prefill: {
+                    name: "Test User",
+                    email: "test@example.com",
+                    contact: "9999999999"
+                },
+                theme: { color: "#3399cc" }
+            };
+
+            var rzp = new Razorpay(options);
+            rzp.open();
+        });
+    </script>
+</body>
+</html>
